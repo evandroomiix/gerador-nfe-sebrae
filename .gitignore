@@ -1,0 +1,22 @@
+# Configuracoes locais e credenciais
+config.ini
+dist/config.ini
+
+# Certificados digitais
+*.p12
+*.pfx
+certificados/
+
+# Builds e artefatos compilados
+build/
+dist/
+*.exe
+__pycache__/
+*.pyc
+*.pyo
+
+# Temporarios / logs
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

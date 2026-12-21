@@ -1,0 +1,56 @@
+GERADOR NF-e SEBRAE v1.1.0 — GUIA RÁPIDO DE INSTALAÇÃO
+======================================================
+
+1) COPIAR O PROGRAMA
+   Copie a pasta "dist" (ou apenas GeradorNFe_Sebrae.exe + config.ini)
+   para o computador da loja — rede local ou acesso via VPN.
+
+2) CONFIGURAR O BANCO DO ICOMPANY (arquivo config.ini, ao lado do .exe)
+   [banco]
+   host     = IP do servidor onde roda o PostgreSQL do iCompany
+              (ex.: 192.168.94.2 na rede da matriz; via VPN use o IP
+              interno acessível a partir da loja)
+   port     = 5432
+   database = ln
+   user     = usuário de leitura do banco (ex.: icomp)
+   password = senha desse usuário
+
+   [geral]
+   pasta_saida    = pasta onde os XMLs serão salvos (padrão C:\NFe_Importar_Sebrae)
+   filial_padrao  = código da filial deste computador (ex.: 00, 03, 04...)
+   ambiente       = 2 (homologação/teste — padrão validado no Emissor Sebrae)
+
+   Dica: se o PC já tem o iCompany instalado, apague o config.ini ao lado
+   do .exe e abra o programa uma vez: ele cria o config.ini automaticamente
+   lendo C:\iCompany\NFeDANFE\config.ini. Depois confira/edite se precisar.
+
+3) USO DIÁRIO
+   - Abra GeradorNFe_Sebrae.exe e confirme a Filial/Emitente no topo.
+   - Aba "Puxar Compra do iCompany": informe o nº da VENDA FATURADA ou
+     o nome/CPF do cliente, clique em Pesquisar, selecione a venda e
+     clique em Carregar (cliente e itens vêm preenchidos). Pré-vendas,
+     orçamentos, vendas canceladas e vendas devolvidas NÃO são listadas.
+   - Aba "Montar Nota Avulsa": busque o cliente e os produtos, ajuste
+     quantidade/preço/desconto/CFOP/CST e clique em Adicionar Item.
+   - No rodapé escolha a forma de pagamento, confira natureza da
+     operação e informações complementares e clique em
+     "GERAR XML PARA SEBRAE (1 CLIQUE)".
+   - Importe o XML no Emissor Sebrae: abra o programa, clique em
+     Iniciar na empresa/filial correspondente e use
+     Sistema > Importar > Notas Fiscais, apontando para a pasta de saída.
+
+4) SE ALGO NÃO FUNCIONAR
+   - "connection failed": verifique IP/porta do servidor, VPN ativa e
+     se a porta 5432 está liberada no firewall entre loja e servidor.
+   - Filial errada: ajuste filial_padrao no config.ini ou troque no
+     seletor no topo da tela antes de gerar.
+   - XML duplicado no Emissor: cada geração cria uma chave nova; se
+     importar o mesmo arquivo duas vezes, o Emissor acusará duplicidade.
+
+5) ATUALIZAÇÕES AUTOMÁTICAS
+   - Ao abrir, o aplicativo verifica automaticamente se há uma nova
+     versão publicada em GitHub Releases (evandroomiix/gerador-nfe-sebrae).
+   - Quando houver atualização, uma janela será exibida e o colaborador
+     pode clicar em "Atualizar agora" para baixar e reiniciar já na
+     versão nova. Também é possível verificar manualmente pelo botão
+     "Verificar atualização" no topo da tela.
