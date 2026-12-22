@@ -56,14 +56,24 @@ def _selecionar_asset_exe(assets):
 
 
 def _criar_ssl_context():
-    """Cria contexto SSL usando certificados raiz do Windows (e certifi se disponível),
-    evitando erro CERTIFICATE_VERIFY_FAILED dentro do executável PyInstaller."""
-    ctx = ssl.create_default_context()
+    """Cria contexto SSL usando o bundle do certifi embutido no .exe e os certificados
+    raiz do Windows, evitando erro CERTIFICATE_VERIFY_FAILED no PyInstaller."""
+    ca_file = None
     try:
         import certifi
-        ctx.load_verify_locations(cafile=certifi.where())
+        ca_path = certifi.where()
+        if ca_path and os.path.exists(ca_path):
+            ca_file = ca_path
     except Exception:
         pass
+    if not ca_file:
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            cand = os.path.join(meipass, "certifi", "cacert.pem")
+            if os.path.exists(cand):
+                ca_file = cand
+
+    ctx = ssl.create_default_context(cafile=ca_file) if ca_file else ssl.create_default_context()
     if os.name == "nt":
         pem_parts = []
         for store in ("ROOT", "CA"):
@@ -138,7 +148,10 @@ def verificar_atualizacao(timeout=6.0):
             "ok": False,
             "has_update": False,
             "current_version": nc.APP_VERSION,
-            "error": f"Não foi possível verificar atualizações: {exc}",
+            "error": (
+                f"Não foi possível verificar atualizações: {exc}"
+                + (" (verifique data/hora do Windows ou proxy da rede)" if "CERTIFICATE_VERIFY_FAILED" in str(exc) else "")
+            ),
         }
 
 

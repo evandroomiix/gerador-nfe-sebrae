@@ -3,7 +3,7 @@
 ; Requer Inno Setup 6+ (gratuito: https://jrsoftware.org/isinfo.php)
 
 #define MyAppName "Gerador NF-e Sebrae"
-#define MyAppVersion "1.1.2"
+#define MyAppVersion "1.1.3"
 #define MyAppPublisher "Sebrae / iCompany"
 #define MyAppURL "https://sebrae.com.br"
 #define MyAppExeName "GeradorNFe_Sebrae.exe"

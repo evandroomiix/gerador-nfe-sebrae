@@ -7,6 +7,8 @@ set PY=D:\PROGRAMACOES\ICOMPANY\API_ICOMPANY_LEITURA\.venv\Scripts\python.exe
   --name GeradorNFe_Sebrae ^
   --distpath dist --workpath build --specpath . ^
   --collect-all customtkinter ^
+  --collect-data certifi ^
+  --hidden-import certifi ^
   --add-data "..\modelo_ficticio\certificados;certificados" ^
   GeradorNFe_Sebrae.py
 
