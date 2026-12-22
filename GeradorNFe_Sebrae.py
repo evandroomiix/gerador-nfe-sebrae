@@ -480,31 +480,43 @@ class App(ctk.CTk):
     def _montar_rodape(self):
         rod = ctk.CTkFrame(self, fg_color=QUADRO, corner_radius=12, border_width=1, border_color=BORDA)
         rod.pack(fill="x", padx=14, pady=(0, 8))
-        col1 = ctk.CTkFrame(rod, fg_color="transparent")
-        col1.pack(side="left", padx=12, pady=8)
+
+        linha1 = ctk.CTkFrame(rod, fg_color="transparent")
+        linha1.pack(fill="x", padx=12, pady=(8, 4))
+        col1 = ctk.CTkFrame(linha1, fg_color="transparent")
+        col1.pack(side="left", padx=(0, 10))
         ctk.CTkLabel(col1, text="Forma de pagamento", text_color=MUTED).pack(anchor="w")
-        self.combo_pag = ctk.CTkComboBox(col1, width=210, values=[n for n, _c in nc.FORMAS_PAGAMENTO],
+        self.combo_pag = ctk.CTkComboBox(col1, width=250, values=[n for n, _c in nc.FORMAS_PAGAMENTO],
                                          fg_color=QUADRO2, border_color=BORDA, button_color=VERDE, text_color=TEXTO)
         self.combo_pag.set("PIX")
         self.combo_pag.pack()
-        col2 = ctk.CTkFrame(rod, fg_color="transparent")
-        col2.pack(side="left", padx=6, pady=8)
+        col2 = ctk.CTkFrame(linha1, fg_color="transparent")
+        col2.pack(side="left", padx=(0, 10))
         ctk.CTkLabel(col2, text="Natureza da operação", text_color=MUTED).pack(anchor="w")
-        self.ent_natop = ctk.CTkEntry(col2, width=240, fg_color=QUADRO2, border_color=BORDA, text_color=TEXTO)
+        self.ent_natop = ctk.CTkEntry(col2, width=250, fg_color=QUADRO2, border_color=BORDA, text_color=TEXTO)
         self.ent_natop.insert(0, "VENDA DE MERCADORIA")
         self.ent_natop.pack()
-        col3 = ctk.CTkFrame(rod, fg_color="transparent")
-        col3.pack(side="left", padx=6, pady=8, fill="x", expand=True)
-        ctk.CTkLabel(col3, text="Informações complementares (infCpl)", text_color=MUTED).pack(anchor="w")
-        self.ent_infcpl = ctk.CTkEntry(col3, fg_color=QUADRO2, border_color=BORDA, text_color=TEXTO,
+        col3 = ctk.CTkFrame(linha1, fg_color="transparent")
+        col3.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(col3, text="Informações adicionais do fisco (infAdFisco)", text_color=MUTED).pack(anchor="w")
+        self.ent_infadfisco = ctk.CTkEntry(col3, fg_color=QUADRO2, border_color=BORDA, text_color=TEXTO,
+                                           placeholder_text="Opcional: informações de interesse do fisco...")
+        self.ent_infadfisco.pack(fill="x")
+
+        linha2 = ctk.CTkFrame(rod, fg_color="transparent")
+        linha2.pack(fill="x", padx=12, pady=(2, 10))
+        col4 = ctk.CTkFrame(linha2, fg_color="transparent")
+        col4.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        ctk.CTkLabel(col4, text="Informações complementares (infCpl)", text_color=MUTED).pack(anchor="w")
+        self.ent_infcpl = ctk.CTkEntry(col4, fg_color=QUADRO2, border_color=BORDA, text_color=TEXTO,
                                        placeholder_text="Ex.: Venda balcão, pedido nº ...")
         self.ent_infcpl.pack(fill="x")
-        ctk.CTkButton(rod, text="Abrir pasta", width=120, height=42, fg_color=QUADRO2, hover_color="#173a28",
+        ctk.CTkButton(linha2, text="Abrir pasta", width=120, height=42, fg_color=QUADRO2, hover_color="#173a28",
                       border_width=1, border_color=BORDA, text_color=TEXTO,
-                      command=self._abrir_pasta).pack(side="left", padx=6)
-        ctk.CTkButton(rod, text="GERAR XML PARA SEBRAE (1 CLIQUE)", width=320, height=48,
+                      command=self._abrir_pasta).pack(side="left", padx=(0, 8), pady=(14, 0))
+        ctk.CTkButton(linha2, text="GERAR XML PARA SEBRAE (1 CLIQUE)", width=320, height=44,
                       fg_color=VERDE, hover_color=VERDE_HOVER, text_color="#ffffff",
-                      font=ctk.CTkFont(size=15, weight="bold"), command=self._gerar_xml).pack(side="left", padx=12, pady=10)
+                      font=ctk.CTkFont(size=15, weight="bold"), command=self._gerar_xml).pack(side="left", pady=(14, 0))
         self.lbl_status = ctk.CTkLabel(self, text="Carregando filiais do iCompany...", text_color=MUTED, anchor="w")
         self.lbl_status.pack(fill="x", padx=18, pady=(0, 8))
 
@@ -793,6 +805,7 @@ class App(ctk.CTk):
         pag_nome = self.combo_pag.get()
         pag_cod = dict(nc.FORMAS_PAGAMENTO).get(pag_nome, "99")
         infcpl = self.ent_infcpl.get().strip()
+        infadfisco = self.ent_infadfisco.get().strip()
         cliente = self.cliente
         itens = [dict(i) for i in self.itens]
         pasta = self.cfg["pasta_saida"]
@@ -803,7 +816,8 @@ class App(ctk.CTk):
             xml, chave = nc.montar_xml(emit, cliente, itens, pag_cod, natop, infcpl,
                                        int(self.cfg.get("ambiente", 2)),
                                        agora=datetime.now().astimezone(),
-                                       senha_cert=self.cfg.get("certificado_senha", "teste123"))
+                                       senha_cert=self.cfg.get("certificado_senha", "teste123"),
+                                       infadfisco=infadfisco)
             xml = nc.minificar_xml(xml)
             caminho = os.path.join(pasta, nc.nome_arquivo_xml(cliente["doc"]))
             with open(caminho, "w", encoding="utf-8", newline="") as fh:

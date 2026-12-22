@@ -17,14 +17,30 @@ from psycopg2.extras import RealDictCursor
 UF_COD = {"AC": "12", "AL": "27", "AM": "13", "AP": "16", "BA": "29", "CE": "23", "DF": "53", "ES": "32", "GO": "52",
           "MA": "21", "MG": "31", "MS": "50", "MT": "51", "PA": "15", "PB": "25", "PE": "26", "PI": "22", "PR": "41",
           "RJ": "33", "RN": "24", "RO": "11", "RR": "14", "RS": "43", "SC": "42", "SE": "28", "SP": "35", "TO": "17"}
-APP_VERSION = "1.1.7"
+APP_VERSION = "1.2.0"
 GITHUB_REPO = "evandroomiix/gerador-nfe-sebrae"
 EXE_ASSET_NAME = "GeradorNFe_Sebrae.exe"
 VERPROC = "4.01_sebrae_b060"
 DSIG = "http://www.w3.org/2000/09/xmldsig#"
 C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
-FORMAS_PAGAMENTO = [("Dinheiro", "01"), ("PIX", "17"), ("Cartão de Crédito", "03"),
-                    ("Cartão de Débito", "04"), ("Boleto", "15"), ("Outros", "99")]
+FORMAS_PAGAMENTO = [
+    ("Dinheiro", "01"),
+    ("PIX", "17"),
+    ("Crediário (Crédito Loja)", "05"),
+    ("Cartão de Crédito", "03"),
+    ("Cartão de Débito", "04"),
+    ("Boleto Bancário", "15"),
+    ("Transferência / Carteira Digital", "18"),
+    ("Depósito Bancário", "16"),
+    ("Cheque", "02"),
+    ("Vale Alimentação", "10"),
+    ("Vale Refeição", "11"),
+    ("Vale Presente", "12"),
+    ("Vale Combustível", "13"),
+    ("Cashback / Fidelidade", "19"),
+    ("Sem pagamento", "90"),
+    ("Outros", "99"),
+]
 
 
 def dig(s):
@@ -481,16 +497,10 @@ class ICompanyDB:
             itens_raw = [dict(r) for r in cur.fetchall()]
         codcli = dig(hdr.get("c_codcf"))
         valor_hdr = dec(hdr.get("c_vlnota"))
-        desc_hdr = dec(hdr.get("c_vldesc"))
-        itens = [item_unificado(r["c_codprod"], r["c_quant"], r["c_preco"], r["c_desc"],
+        # O valor unitário/final da compra no iCompany já está com o abatimento do desconto.
+        # Não preenchemos desconto_perc para evitar que o Emissor Sebrae subtraia o desconto novamente.
+        itens = [item_unificado(r["c_codprod"], r["c_quant"], r["c_preco"], Decimal(0),
                                 r.get("c_cfop"), r.get("c_strib"), r.get("c_icms")) for r in itens_raw]
-        soma_bruta = sum(dec(i["quant"]) * dec(i["preco"]) for i in itens)
-        desc_itens = sum(dec(i["quant"]) * dec(i["preco"]) * dec(i["desconto_perc"]) / Decimal(100) for i in itens)
-        restante = desc_hdr - desc_itens
-        if restante > 0 and soma_bruta > 0:
-            perc_extra = restante / soma_bruta * Decimal(100)
-            for i in itens:
-                i["desconto_perc"] = dec(i["desconto_perc"]) + perc_extra
         itens = [i for i in itens if dec(i["quant"]) > 0]
         cliente = self.cliente_por_codigo(filial, codcli) if codcli else None
         return {"fonte": "VENDA", "numero": str(numero).strip(), "data": hdr.get("c_data"),
@@ -650,7 +660,7 @@ def total_item(item):
 
 
 def montar_xml(emitente, cliente, itens, pagamento_codigo="01", natop="VENDA DE MERCADORIA",
-               infcpl="", ambiente=2, agora=None, senha_cert="teste123"):
+               infcpl="", ambiente=2, agora=None, senha_cert="teste123", infadfisco=""):
     agora = agora or datetime.now().astimezone()
     cuf = UF_COD.get(emitente["uf"], "21")
     cnpj_e = dig(emitente["cnpj"])
@@ -669,9 +679,9 @@ def montar_xml(emitente, cliente, itens, pagamento_codigo="01", natop="VENDA DE 
     vbc_tot = Decimal(0)
     vicms_tot = Decimal(0)
     for n, item in enumerate(itens, start=1):
-        bruto, desc_v, liquido = total_item(item)
+        bruto, _desc_v, liquido = total_item(item)
+        # Não exporta tag <vDesc> para evitar subtração dupla no Emissor Gratuito Sebrae
         vprod_tot += bruto
-        vdesc_tot += desc_v
         quant = dec(item.get("quant", 1))
         preco = dec(item.get("preco", 0))
         cfop = str(item.get("cfop") or "5102")
@@ -679,14 +689,13 @@ def montar_xml(emitente, cliente, itens, pagamento_codigo="01", natop="VENDA DE 
             icms_xml = f"<ICMSSN102><orig>{esc(item.get('orig', '0'))}</orig><CSOSN>102</CSOSN></ICMSSN102>"
         else:
             aliq = dec(item.get("aliq", 0))
-            vicms = liquido * aliq / Decimal(100)
-            vbc_tot += liquido
+            vicms = bruto * aliq / Decimal(100)
+            vbc_tot += bruto
             vicms_tot += vicms
             cst = cst00(item.get("cst") or "000")
             icms_xml = (f"<ICMS00><orig>{esc(item.get('orig', '0'))}</orig><CST>{esc(cst)}</CST>"
-                        f"<modBC>3</modBC><vBC>{money(liquido)}</vBC><pICMS>{money(aliq)}</pICMS>"
+                        f"<modBC>3</modBC><vBC>{money(bruto)}</vBC><pICMS>{money(aliq)}</pICMS>"
                         f"<vICMS>{money(vicms)}</vICMS></ICMS00>")
-        vdesc_xml = f"<vDesc>{money(desc_v)}</vDesc>" if desc_v > 0 else ""
         det_blocks.append(
             f'<det nItem="{n}"><prod>'
             f"<cProd>{esc(item.get('codigo', ''))}</cProd><cEAN>{esc(item.get('codbar') or 'SEM GTIN')}</cEAN>"
@@ -695,22 +704,29 @@ def montar_xml(emitente, cliente, itens, pagamento_codigo="01", natop="VENDA DE 
             f"<uCom>{esc(item.get('unidade') or 'UN')}</uCom><qCom>{quant.quantize(Decimal('0.0001'))}</qCom>"
             f"<vUnCom>{money(preco)}</vUnCom><vProd>{money(bruto)}</vProd>"
             f"<cEANTrib>{esc(item.get('codbar') or 'SEM GTIN')}</cEANTrib><uTrib>{esc(item.get('unidade') or 'UN')}</uTrib>"
-            f"<qTrib>{quant.quantize(Decimal('0.0001'))}</qTrib><vUnTrib>{money(preco)}</vUnTrib>{vdesc_xml}"
+            f"<qTrib>{quant.quantize(Decimal('0.0001'))}</qTrib><vUnTrib>{money(preco)}</vUnTrib>"
             f"<indTot>1</indTot></prod>"
             f"<imposto><ICMS>{icms_xml}</ICMS>"
-            f"<PIS><PISOutr><CST>{esc(item.get('pis_cst') or '99')}</CST><vBC>{money(liquido)}</vBC>"
+            f"<PIS><PISOutr><CST>{esc(item.get('pis_cst') or '99')}</CST><vBC>{money(bruto)}</vBC>"
             f"<pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>"
-            f"<COFINS><COFINSOutr><CST>{esc(item.get('cof_cst') or '99')}</CST><vBC>{money(liquido)}</vBC>"
+            f"<COFINS><COFINSOutr><CST>{esc(item.get('cof_cst') or '99')}</CST><vBC>{money(bruto)}</vBC>"
             f"<pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>"
             f"</imposto></det>"
         )
-    vnf = vprod_tot - vdesc_tot
+    vnf = vprod_tot
     vbc_t = Decimal(0) if simples else vbc_tot
     vicms_t = Decimal(0) if simples else vicms_tot
     doc_tag = cliente["doc_tipo"]
     ie_dest = f"<IE>{esc(cliente['ie'])}</IE>" if cliente.get("ie") else ""
     natop_limpo = re.sub(r"[\r\n\t]+", " ", str(natop or "VENDA DE MERCADORIA")).strip()
+    infadfisco_limpo = re.sub(r"[\r\n\t]+", " ", str(infadfisco or "")).strip()
     infcpl_limpo = re.sub(r"[\r\n\t]+", " ", str(infcpl or "")).strip()
+    inf_adic_partes = []
+    if infadfisco_limpo:
+        inf_adic_partes.append(f"<infAdFisco>{esc(infadfisco_limpo)}</infAdFisco>")
+    if infcpl_limpo:
+        inf_adic_partes.append(f"<infCpl>{esc(infcpl_limpo)}</infCpl>")
+    inf_adic_xml = f"<infAdic>{''.join(inf_adic_partes)}</infAdic>" if inf_adic_partes else ""
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<NFe xmlns="http://www.portalfiscal.inf.br/nfe">'
@@ -744,7 +760,7 @@ def montar_xml(emitente, cliente, itens, pagamento_codigo="01", natop="VENDA DE 
         "</ICMSTot></total>"
         "<transp><modFrete>9</modFrete></transp>"
         f"<pag><detPag><indPag>0</indPag><tPag>{esc(pagamento_codigo)}</tPag><vPag>{money(vnf)}</vPag></detPag><vTroco>0.00</vTroco></pag>"
-        f"<infAdic><infCpl>{esc(infcpl_limpo)}</infCpl></infAdic>"
+        f"{inf_adic_xml}"
         "</infNFe>"
         "</NFe>"
     )
