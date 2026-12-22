@@ -156,28 +156,23 @@ def verificar_atualizacao(timeout=6.0):
 
 
 def _criar_script_substituicao(temp_exe, target_exe, pid):
-    """Cria um .bat temporário que espera o app fechar, substitui o .exe e reinicia."""
+    """Cria um .bat temporário silencioso que aguarda o .exe antigo liberar,
+    substitui pelo novo e reinicia o aplicativo."""
     bat_path = os.path.join(tempfile.gettempdir(), f"atualizar_gerador_nfe_{pid}.bat")
     conteudo = f"""@echo off
 chcp 65001 >nul
-set "PID={pid}"
 set "SRC={temp_exe}"
 set "DST={target_exe}"
 set /a TENTATIVAS=0
 
-:WAIT_LOOP
-tasklist /FI "PID eq %PID%" 2>nul | find "%PID%" >nul
-if not errorlevel 1 (
-    timeout /t 1 /nobreak >nul
-    goto WAIT_LOOP
-)
+ping -n 2 127.0.0.1 >nul
 
 :COPY_LOOP
 set /a TENTATIVAS+=1
 copy /Y "%SRC%" "%DST%" >nul 2>&1
 if errorlevel 1 (
-    if %TENTATIVAS% LSS 10 (
-        timeout /t 1 /nobreak >nul
+    if %TENTATIVAS% LSS 20 (
+        ping -n 2 127.0.0.1 >nul
         goto COPY_LOOP
     )
     move /Y "%SRC%" "%DST%" >nul 2>&1
@@ -240,19 +235,23 @@ def baixar_e_aplicar(download_url, target_version, expected_size=0, on_progress=
                     on_done(True, temp_exe, "Atualização baixada! Reiniciando aplicativo...")
 
                 def executar_troca():
-                    time.sleep(1.2)
-                    flags = 0
+                    time.sleep(0.8)
+                    kwargs = {
+                        "stdin": subprocess.DEVNULL,
+                        "stdout": subprocess.DEVNULL,
+                        "stderr": subprocess.DEVNULL,
+                        "close_fds": True,
+                    }
                     if os.name == "nt":
-                        flags = (
-                            subprocess.DETACHED_PROCESS
+                        si = subprocess.STARTUPINFO()
+                        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                        si.wShowWindow = 0  # SW_HIDE
+                        kwargs["startupinfo"] = si
+                        kwargs["creationflags"] = (
+                            subprocess.CREATE_NO_WINDOW
                             | subprocess.CREATE_NEW_PROCESS_GROUP
-                            | subprocess.CREATE_NO_WINDOW
                         )
-                    subprocess.Popen(
-                        ["cmd.exe", "/c", bat_path],
-                        creationflags=flags,
-                        close_fds=True,
-                    )
+                    subprocess.Popen(["cmd.exe", "/c", bat_path], **kwargs)
                     os._exit(0)
 
                 threading.Thread(target=executar_troca, daemon=True).start()
