@@ -3,7 +3,7 @@
 ; Requer Inno Setup 6+ (gratuito: https://jrsoftware.org/isinfo.php)
 
 #define MyAppName "Gerador NF-e Sebrae"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "Sebrae / iCompany"
 #define MyAppURL "https://sebrae.com.br"
 #define MyAppExeName "GeradorNFe_Sebrae.exe"
@@ -55,17 +55,17 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 Type: filesandordirs; Name: "{commonappdata}\GeradorNFe_Sebrae"
 
 [Code]
-function NextButtonClick(CurPageID: Integer): Boolean;
+procedure CurStepChanged(CurStep: TSetupStep);
 var
   ErrorCode: Integer;
 begin
-  if CurPageID = wpReady then begin
-    // Cria pasta de saida com permissao para Users
+  if CurStep = ssPostInstall then begin
     if not DirExists(ExpandConstant('{commonappdata}\GeradorNFe_Sebrae\Saida')) then
       CreateDir(ExpandConstant('{commonappdata}\GeradorNFe_Sebrae\Saida'));
-    // Tenta dar permissao (pode falhar silenciosamente se nao for admin, mas setup roda como admin)
-    Exec('icacls.exe', ExpandConstant('"{commonappdata}\GeradorNFe_Sebrae\Saida" /grant "Users:(OI)(CI)M" /T'), '', SW_HIDE, ewNoWait, ErrorCode);
+    // Da permissao de modificacao para BUILTIN\Users (*S-1-5-32-545, independe do idioma do Windows)
+    // na pasta de saida e na pasta do app (para o auto-updater substituir o .exe sem pedir admin)
+    Exec('icacls.exe', ExpandConstant('"{commonappdata}\GeradorNFe_Sebrae\Saida" /grant "*S-1-5-32-545:(OI)(CI)M" /T'), '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
+    Exec('icacls.exe', ExpandConstant('"{app}" /grant "*S-1-5-32-545:(OI)(CI)M" /T'), '', SW_HIDE, ewWaitUntilTerminated, ErrorCode);
   end;
-  Result := True;
 end;
 

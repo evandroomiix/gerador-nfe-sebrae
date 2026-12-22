@@ -155,10 +155,22 @@ def verificar_atualizacao(timeout=6.0):
         }
 
 
+def _pasta_gravavel(caminho_dir):
+    teste = os.path.join(caminho_dir, f"._write_test_{os.getpid()}")
+    try:
+        with open(teste, "w", encoding="utf-8") as fh:
+            fh.write("ok")
+        os.remove(teste)
+        return True
+    except OSError:
+        return False
+
+
 def _criar_script_substituicao(temp_exe, target_exe, pid):
     """Cria um .bat temporário silencioso que aguarda o .exe antigo liberar,
-    substitui pelo novo e reinicia o aplicativo com ambiente PyInstaller limpo."""
+    substitui pelo novo (sem apagar em caso de falha) e reinicia com ambiente limpo."""
     bat_path = os.path.join(tempfile.gettempdir(), f"atualizar_gerador_nfe_{pid}.bat")
+    log_path = os.path.join(tempfile.gettempdir(), "gerador_nfe_update.log")
     conteudo = f"""@echo off
 chcp 65001 >nul
 set "_MEIPASS2="
@@ -168,24 +180,31 @@ set "_PYI_PARENT_PROCESS_LEVEL="
 set "_PYI_SPLASH_IPC="
 set "SRC={temp_exe}"
 set "DST={target_exe}"
+set "LOG={log_path}"
 set /a TENTATIVAS=0
 
-ping -n 2 127.0.0.1 >nul
+echo [%date% %time%] Iniciando troca: "%SRC%" -> "%DST%" > "%LOG%"
+ping -n 3 127.0.0.1 >nul
 
 :COPY_LOOP
 set /a TENTATIVAS+=1
-copy /Y "%SRC%" "%DST%" >nul 2>&1
-if errorlevel 1 (
-    if %TENTATIVAS% LSS 20 (
-        ping -n 2 127.0.0.1 >nul
-        goto COPY_LOOP
-    )
-    move /Y "%SRC%" "%DST%" >nul 2>&1
+copy /Y "%SRC%" "%DST%" >> "%LOG%" 2>&1
+if not errorlevel 1 goto COPY_OK
+if %TENTATIVAS% LSS 20 (
+    ping -n 2 127.0.0.1 >nul
+    goto COPY_LOOP
 )
+echo [%date% %time%] FALHA ao substituir apos %TENTATIVAS% tentativas. >> "%LOG%"
+start "" "%DST%"
+(goto) 2>nul & del "%~f0"
+exit /b 1
 
+:COPY_OK
+echo [%date% %time%] Atualizacao concluida com sucesso na tentativa %TENTATIVAS%! >> "%LOG%"
 del /F /Q "%SRC%" >nul 2>&1
 start "" "%DST%"
 (goto) 2>nul & del "%~f0"
+exit /b 0
 """
     with open(bat_path, "w", encoding="utf-8", newline="\r\n") as fh:
         fh.write(conteudo)
@@ -241,6 +260,18 @@ def baixar_e_aplicar(download_url, target_version, expected_size=0, on_progress=
 
                 def executar_troca():
                     time.sleep(0.8)
+                    precisa_admin = (os.name == "nt") and (not _pasta_gravavel(os.path.dirname(target_exe)))
+                    if precisa_admin:
+                        try:
+                            import ctypes
+                            # Eleva apenas o cmd.exe de troca quando instalado em Program Files sem permissao
+                            rc = ctypes.windll.shell32.ShellExecuteW(
+                                None, "runas", "cmd.exe", f'/c "{bat_path}"', None, 0
+                            )
+                            if rc > 32:
+                                os._exit(0)
+                        except Exception:
+                            pass
                     env = dict(os.environ)
                     for k in list(env.keys()):
                         if k.startswith("_MEI") or k.startswith("_PYI"):

@@ -1,4 +1,4 @@
-GERADOR NF-e SEBRAE v1.2.0 — GUIA RÁPIDO DE INSTALAÇÃO
+GERADOR NF-e SEBRAE v1.2.1 — GUIA RÁPIDO DE INSTALAÇÃO
 ======================================================
 
 1) COPIAR O PROGRAMA
