@@ -1,4 +1,6 @@
+import ctypes
 import os
+import sys
 import threading
 import tkinter as tk
 from datetime import datetime
@@ -18,6 +20,11 @@ VERDE_HOVER = "#2bb673"
 TEXTO = "#e6f4ec"
 MUTED = "#9db8a9"
 BORDA = "#1e4632"
+
+
+def _recurso_path(rel):
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel)
 
 
 def _style_tree():
@@ -67,11 +74,44 @@ class App(ctk.CTk):
         self.minsize(1040, 700)
         self.configure(fg_color=FUNDO)
         _style_tree()
+        self._win_icon_img = None
+        self._logo_header_img = None
         self._montar_topo()
         self._montar_abas()
         self._montar_rodape()
+        self._aplicar_icone_e_barra()
+        # CustomTkinter reaplica o icone padrao ~200ms apos init no Windows
+        self.after(250, self._aplicar_icone_e_barra)
         self.after(150, self._carregar_filiais)
         self.after(1800, lambda: self._verificar_atualizacao(silencioso=True))
+
+    def _aplicar_icone_e_barra(self):
+        ico = _recurso_path(os.path.join("assets", "app_icon.ico"))
+        if os.path.exists(ico):
+            try:
+                self.iconbitmap(ico)
+            except Exception:
+                pass
+        png = _recurso_path(os.path.join("assets", "app_icon.png"))
+        if os.path.exists(png):
+            try:
+                if self._win_icon_img is None:
+                    self._win_icon_img = tk.PhotoImage(file=png)
+                self.iconphoto(True, self._win_icon_img)
+            except Exception:
+                pass
+        if sys.platform == "win32":
+            try:
+                hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+                if hwnd:
+                    # DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(ctypes.c_int(1)), 4)
+                    # DWMWA_CAPTION_COLOR = 35 (#12291c em COLORREF BGR = 0x001C2912)
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(ctypes.c_int(0x001C2912)), 4)
+                    # DWMWA_TEXT_COLOR = 36 (#e6f4ec em COLORREF BGR = 0x00ECF4E6)
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(ctypes.c_int(0x00ECF4E6)), 4)
+            except Exception:
+                pass
 
     def _async(self, fn, on_ok, titulo_erro="Erro"):
         def worker():
@@ -98,8 +138,17 @@ class App(ctk.CTk):
     def _montar_topo(self):
         topo = ctk.CTkFrame(self, fg_color=QUADRO, corner_radius=0)
         topo.pack(fill="x")
-        ctk.CTkLabel(topo, text="Gerador NF-e — Emissor Sebrae", font=ctk.CTkFont(size=21, weight="bold"),
-                     text_color=TEXTO).pack(side="left", padx=(18, 8), pady=10)
+        logo_path = _recurso_path(os.path.join("assets", "logo_header.png"))
+        if os.path.exists(logo_path):
+            try:
+                self._logo_header_img = tk.PhotoImage(file=logo_path)
+                tk.Label(topo, image=self._logo_header_img, bg=QUADRO, bd=0).pack(
+                    side="left", padx=(16, 4), pady=8
+                )
+            except Exception:
+                pass
+        ctk.CTkLabel(topo, text="Gerador NF-e — Emissor Sebrae", font=ctk.CTkFont(size=20, weight="bold"),
+                     text_color=TEXTO).pack(side="left", padx=(10, 8), pady=10)
         ctk.CTkLabel(topo, text=f"v{nc.APP_VERSION}", font=ctk.CTkFont(size=12, weight="bold"),
                      text_color="#7ee2a8", fg_color=QUADRO2, corner_radius=6,
                      padx=8, pady=2).pack(side="left", padx=(0, 8), pady=10)

@@ -5,10 +5,12 @@ set PY=D:\PROGRAMACOES\ICOMPANY\API_ICOMPANY_LEITURA\.venv\Scripts\python.exe
 
 %PY% -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name GeradorNFe_Sebrae ^
+  --icon "assets\app_icon.ico" ^
   --distpath dist --workpath build --specpath . ^
   --collect-all customtkinter ^
   --collect-data certifi ^
   --hidden-import certifi ^
+  --add-data "assets;assets" ^
   --add-data "..\modelo_ficticio\certificados;certificados" ^
   GeradorNFe_Sebrae.py
 
