@@ -82,8 +82,18 @@ class App(ctk.CTk):
         self._aplicar_icone_e_barra()
         # CustomTkinter reaplica o icone padrao ~200ms apos init no Windows
         self.after(250, self._aplicar_icone_e_barra)
+        self.after(50, self._maximizar_janela)
         self.after(150, self._carregar_filiais)
         self.after(1800, lambda: self._verificar_atualizacao(silencioso=True))
+
+    def _maximizar_janela(self):
+        try:
+            self.state("zoomed")
+        except Exception:
+            try:
+                self.attributes("-zoomed", True)
+            except Exception:
+                pass
 
     def _aplicar_icone_e_barra(self):
         ico = _recurso_path(os.path.join("assets", "app_icon.ico"))
