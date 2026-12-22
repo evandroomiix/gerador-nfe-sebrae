@@ -7,6 +7,7 @@ e substitui/reinicia o executável em execução no Windows.
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,36 @@ def _selecionar_asset_exe(assets):
     return None
 
 
+def _criar_ssl_context():
+    """Cria contexto SSL usando certificados raiz do Windows (e certifi se disponível),
+    evitando erro CERTIFICATE_VERIFY_FAILED dentro do executável PyInstaller."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    if os.name == "nt":
+        pem_parts = []
+        for store in ("ROOT", "CA"):
+            try:
+                for cert_bytes, enc, _trust in ssl.enum_certificates(store):
+                    if enc == "x509_asn":
+                        pem_parts.append(ssl.DER_cert_to_PEM_cert(cert_bytes))
+            except Exception:
+                pass
+        if pem_parts:
+            try:
+                ctx.load_verify_locations(cadata="\n".join(pem_parts))
+            except Exception:
+                for pem in pem_parts:
+                    try:
+                        ctx.load_verify_locations(cadata=pem)
+                    except Exception:
+                        pass
+    return ctx
+
+
 def verificar_atualizacao(timeout=6.0):
     """Consulta a última release no GitHub e compara com nc.APP_VERSION."""
     url = f"https://api.github.com/repos/{nc.GITHUB_REPO}/releases/latest"
@@ -65,7 +96,8 @@ def verificar_atualizacao(timeout=6.0):
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        ctx = _criar_ssl_context()
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             data = json.loads(resp.read().decode("utf-8")) or {}
         tag = str(data.get("tag_name") or "").strip()
         latest_clean = tag.lstrip("vV") or nc.APP_VERSION
@@ -168,7 +200,8 @@ def baixar_e_aplicar(download_url, target_version, expected_size=0, on_progress=
                 download_url,
                 headers={"User-Agent": f"GeradorNFeSebrae/{nc.APP_VERSION}"},
             )
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            ctx = _criar_ssl_context()
+            with urllib.request.urlopen(req, timeout=60, context=ctx) as resp:
                 total = int(resp.headers.get("Content-Length") or expected_size or 0)
                 downloaded = 0
                 with open(temp_exe, "wb") as fh:
