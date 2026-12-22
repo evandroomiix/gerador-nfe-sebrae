@@ -157,10 +157,15 @@ def verificar_atualizacao(timeout=6.0):
 
 def _criar_script_substituicao(temp_exe, target_exe, pid):
     """Cria um .bat temporário silencioso que aguarda o .exe antigo liberar,
-    substitui pelo novo e reinicia o aplicativo."""
+    substitui pelo novo e reinicia o aplicativo com ambiente PyInstaller limpo."""
     bat_path = os.path.join(tempfile.gettempdir(), f"atualizar_gerador_nfe_{pid}.bat")
     conteudo = f"""@echo off
 chcp 65001 >nul
+set "_MEIPASS2="
+set "_PYI_APPLICATION_HOME_DIR="
+set "_PYI_ARCHIVE_FILE="
+set "_PYI_PARENT_PROCESS_LEVEL="
+set "_PYI_SPLASH_IPC="
 set "SRC={temp_exe}"
 set "DST={target_exe}"
 set /a TENTATIVAS=0
@@ -236,11 +241,16 @@ def baixar_e_aplicar(download_url, target_version, expected_size=0, on_progress=
 
                 def executar_troca():
                     time.sleep(0.8)
+                    env = dict(os.environ)
+                    for k in list(env.keys()):
+                        if k.startswith("_MEI") or k.startswith("_PYI"):
+                            env.pop(k, None)
                     kwargs = {
                         "stdin": subprocess.DEVNULL,
                         "stdout": subprocess.DEVNULL,
                         "stderr": subprocess.DEVNULL,
                         "close_fds": True,
+                        "env": env,
                     }
                     if os.name == "nt":
                         si = subprocess.STARTUPINFO()
