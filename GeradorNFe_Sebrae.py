@@ -329,8 +329,12 @@ class App(ctk.CTk):
 
         rodape1 = ctk.CTkFrame(self.tab1, fg_color="transparent")
         rodape1.pack(fill="x", pady=(8, 4))
-        ctk.CTkButton(rodape1, text="Carregar compra selecionada", width=260, height=38,
+        ctk.CTkButton(rodape1, text="Carregar compra selecionada", width=240, height=38,
                       fg_color=VERDE, hover_color=VERDE_HOVER, command=self._carregar_compra_selecionada).pack(side="left")
+        ctk.CTkButton(rodape1, text="Editar itens (opcional)", width=180, height=38,
+                      fg_color=QUADRO2, hover_color="#173a28",
+                      border_width=1, border_color=BORDA, text_color=TEXTO,
+                      command=lambda: self.tabs.set("Montar Nota Avulsa")).pack(side="left", padx=(8, 0))
         self.lbl_compra = ctk.CTkLabel(rodape1, text="Selecione uma compra e clique em Carregar.", text_color=MUTED)
         self.lbl_compra.pack(side="left", padx=14)
 
@@ -538,11 +542,13 @@ class App(ctk.CTk):
             self.itens = [dict(i) for i in compra["itens"]]
             self._atualizar_itens()
             total = sum(nc.total_item(i)[2] for i in self.itens)
-            self.lbl_compra.configure(text=f"{compra['fonte']} nº {compra['numero']} carregada: {len(self.itens)} item(ns), total R$ {nc.money(total)}.")
-            self.tabs.set("Montar Nota Avulsa")
+            self.lbl_compra.configure(
+                text=f"✓ {compra['fonte']} nº {compra['numero']} carregada — {len(self.itens)} item(ns), R$ {nc.money(total)}. Pronta para gerar o XML!",
+                text_color="#7ee2a8",
+            )
             if not self.ent_infcpl.get().strip():
                 self.ent_infcpl.insert(0, f"Compra {compra['fonte']} {compra['numero']} filial {emit['codigo']}")
-            self._status(f"Compra carregada: {compra['cliente']['nome']} — total R$ {nc.money(total)}", "#7ee2a8")
+            self._status(f"Compra carregada: {compra['cliente']['nome']} — total R$ {nc.money(total)}. Clique em GERAR XML PARA SEBRAE.", "#7ee2a8")
         self._async(lambda: self.db.carregar_compra(compra_ref["fonte"], emit["codigo"], compra_ref["numero"],
                                                     chave=compra_ref.get("chave")),
                     ok, "Compra")
